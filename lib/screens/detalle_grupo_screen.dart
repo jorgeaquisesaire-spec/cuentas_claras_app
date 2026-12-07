@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../models/miembro.dart';
 import '../services/database_helper.dart';
-import '../widgets/tarjeta_balance.dart';
-import '../widgets/item_movimiento.dart';
+import '../components/tarjeta_balance.dart';
+import '../components/item_movimiento.dart';
 import 'agregar_gasto_screen.dart';
 import 'liquidar_deuda_screen.dart';
 

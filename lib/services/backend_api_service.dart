@@ -3,8 +3,11 @@ import 'package:http/http.dart' as http;
 
 class BackendApiService {
   // Reemplaza estos dos valores con los de tu proyecto en Supabase (Settings -> API)
-  static const String _baseUrl = 'https://supabase.co';
-  static const String _apiKey = 'TU-SUPABASE-ANON-KEY';
+    static const String _baseUrl = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: 'https://hlvdcqztitlogceyissk.supabase.co/rest/v1',
+  );
+  static const String _apiKey = String.fromEnvironment('SUPABASE_KEY');
 
   static Map<String, String> get _headers => {
         'apikey': _apiKey,

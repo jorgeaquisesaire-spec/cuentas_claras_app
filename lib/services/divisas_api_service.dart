@@ -3,7 +3,7 @@ import 'package:http/http.dart' as http;
 
 class DivisasApiService {
   // API gratuita y abierta para tipos de cambio desde Soles (PEN)
-  static const String _baseUrl = 'https://er-api.com';
+  static const String _baseUrl = 'https://open.er-api.com/v6/latest/PEN';
 
   Future<Map<String, double>> obtenerTasasCambio() async {
     try {
