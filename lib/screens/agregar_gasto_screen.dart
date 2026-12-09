@@ -59,13 +59,7 @@ class _AgregarGastoScreenState extends State<AgregarGastoScreen> {
       await DatabaseHelper.instance.insertarMovimiento(nuevoPago);
 
       try {
-        await BackendApiService.registrarGasto({
-          'grupo_id': widget.miembroId,
-          'descripcion': nuevoPago.descripcion,
-          'monto': nuevoPago.monto,
-          'pagado_por': 'Pago ($_metodoPago)',
-          'fecha': fecha,
-        });
+        await BackendApiService.registrarMovimiento(nuevoPago.toMap());
       } catch (e) {
         debugPrint('Sin conexión al backend (Pago guardado localmente): $e');
       }
@@ -93,13 +87,7 @@ class _AgregarGastoScreenState extends State<AgregarGastoScreen> {
       await DatabaseHelper.instance.insertarMovimiento(gastoGuardar);
 
       try {
-        await BackendApiService.registrarGasto({
-          'grupo_id': widget.miembroId,
-          'descripcion': detalleTexto,
-          'monto': montoFinal,
-          'pagado_por': 'Miembro ${widget.miembroId}',
-          'fecha': fecha,
-        });
+        await BackendApiService.registrarMovimiento(gastoGuardar.toMap());
       } catch (e) {
         debugPrint('Sin conexión al backend (Gasto guardado localmente): $e');
       }
