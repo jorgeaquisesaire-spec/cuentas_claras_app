@@ -7,12 +7,12 @@ import 'package:sqflite/sqflite.dart';
 
 import '../models/miembro.dart';
 import '../models/movimiento_base.dart';
+import 'backend_api_service.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
   static Database? _database;
 
-  // Almacenamiento persistente para Chrome (Web)
   List<Map<String, dynamic>> _webMiembros = [];
   List<Map<String, dynamic>> _webMovimientos = [];
   int _webAutoId = 4;
@@ -20,11 +20,11 @@ class DatabaseHelper {
 
   DatabaseHelper._init();
 
-    Future<void> _asegurarDatosWeb() async {
+  Future<void> _asegurarDatosWeb() async {
     if (_webInicializado) return;
     final prefs = await SharedPreferences.getInstance();
-    final miembrosJson = prefs.getString('web_miembros_v2'); // <-- Cambiado a v2
-    final movimientosJson = prefs.getString('web_movimientos_v2'); // <-- Cambiado a v2
+    final miembrosJson = prefs.getString('web_miembros_v2');
+    final movimientosJson = prefs.getString('web_movimientos_v2');
     _webAutoId = prefs.getInt('web_auto_id_v2') ?? 6;
 
     if (miembrosJson != null) {
@@ -49,9 +49,9 @@ class DatabaseHelper {
 
   Future<void> _guardarWeb() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('web_miembros_v2', jsonEncode(_webMiembros)); // <-- Cambiado a v2
-    await prefs.setString('web_movimientos_v2', jsonEncode(_webMovimientos)); // <-- Cambiado a v2
-    await prefs.setInt('web_auto_id_v2', _webAutoId); // <-- Cambiado a v2
+    await prefs.setString('web_miembros_v2', jsonEncode(_webMiembros));
+    await prefs.setString('web_movimientos_v2', jsonEncode(_webMovimientos));
+    await prefs.setInt('web_auto_id_v2', _webAutoId);
   }
 
   Future<Database> get database async {
@@ -93,44 +93,40 @@ class DatabaseHelper {
       )
     ''');
 
-    // Personas registradas inicialmente por defecto en SQLite
-    await db.insert('miembros', {
-      'nombre': 'Carlos Ramírez',
-      'grupo': 'Viaje a Mejía',
-    });
-    await db.insert('miembros', {
-      'nombre': 'Sofía Torres',
-      'grupo': 'Alquiler de Departamento',
-    });
-    await db.insert('miembros', {
-      'nombre': 'Juan Quispe',
-      'grupo': 'Almuerzo Grupal',
-    });
-    await db.insert('miembros', {
-      'nombre': 'Lucía Apaza',
-      'grupo': 'Pago de Luz',
-    });
-    await db.insert('miembros', {
-      'nombre': 'Francisco Apaza',
-      'grupo': 'Alquiler de Departamento',
-    });
+    await db.insert('miembros', {'nombre': 'Carlos Ramírez', 'grupo': 'Viaje a Mejía'});
+    await db.insert('miembros', {'nombre': 'Sofía Torres', 'grupo': 'Alquiler de Departamento'});
+    await db.insert('miembros', {'nombre': 'Juan Quispe', 'grupo': 'Almuerzo Grupal'});
+    await db.insert('miembros', {'nombre': 'Lucía Apaza', 'grupo': 'Pago de Luz'});
+    await db.insert('miembros', {'nombre': 'Francisco Apaza', 'grupo': 'Alquiler de Departamento'});
   }
 
-  Future<int> insertarMiembro(Miembro miembro) async {
+    Future<int> insertarMiembro(Miembro miembro) async {
+    int id;
     if (kIsWeb) {
       await _asegurarDatosWeb();
-      final id = _webAutoId++;
-      _webMiembros.add({
+      id = _webAutoId++;
+      _webMiembros.add({'id': id, 'nombre': miembro.nombre, 'grupo': miembro.grupo});
+      await _guardarWeb();
+    } else {
+      final db = await instance.database;
+      id = await db.insert('miembros', miembro.toMap());
+    }
+    try {
+      await BackendApiService.crearMiembro({
         'id': id,
         'nombre': miembro.nombre,
         'grupo': miembro.grupo,
       });
-      await _guardarWeb();
-      return id;
+      await BackendApiService.crearGrupo({
+        'nombre': miembro.nombre,
+        'grupo': miembro.grupo,
+      });
+    } catch (e) {
+      print('Error Supabase: $e');
     }
-    final db = await instance.database;
-    return await db.insert('miembros', miembro.toMap());
+    return id;
   }
+
 
   Future<List<Miembro>> obtenerMiembrosConBalance() async {
     if (kIsWeb) {
@@ -174,18 +170,26 @@ class DatabaseHelper {
     return result.map((json) => Miembro.fromMap(json)).toList();
   }
 
-  Future<int> insertarMovimiento(MovimientoBase movimiento) async {
+    Future<int> insertarMovimiento(MovimientoBase movimiento) async {
+    final map = movimiento.toMap();
     if (kIsWeb) {
       await _asegurarDatosWeb();
       final id = _webAutoId++;
-      final map = movimiento.toMap();
       map['id'] = id;
       _webMovimientos.add(map);
       await _guardarWeb();
+      try {
+        await BackendApiService.registrarMovimiento(map);
+      } catch (_) {}
       return id;
     }
     final db = await instance.database;
-    return await db.insert('movimientos', movimiento.toMap());
+    final id = await db.insert('movimientos', map);
+    map['id'] = id;
+    try {
+      await BackendApiService.registrarMovimiento(map);
+    } catch (_) {}
+    return id;
   }
 
   Future<List<Map<String, dynamic>>> obtenerMovimientosPorMiembro(
@@ -208,6 +212,9 @@ class DatabaseHelper {
   }
 
   Future<int> eliminarMovimiento(int id) async {
+    try {
+      await BackendApiService.eliminarRegistro('movimientos', id);
+    } catch (_) {}
     if (kIsWeb) {
       await _asegurarDatosWeb();
       _webMovimientos.removeWhere((m) => m['id'] == id);
@@ -219,6 +226,9 @@ class DatabaseHelper {
   }
 
   Future<int> actualizarMiembro(int id, String nombre, String grupo) async {
+    try {
+      await BackendApiService.actualizarRegistro('miembros', id, {'nombre': nombre, 'grupo': grupo});
+    } catch (_) {}
     if (kIsWeb) {
       await _asegurarDatosWeb();
       final index = _webMiembros.indexWhere((m) => m['id'] == id);
@@ -230,15 +240,13 @@ class DatabaseHelper {
       return 1;
     }
     final db = await instance.database;
-    return await db.update(
-      'miembros',
-      {'nombre': nombre, 'grupo': grupo},
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    return await db.update('miembros', {'nombre': nombre, 'grupo': grupo}, where: 'id = ?', whereArgs: [id]);
   }
 
   Future<int> eliminarMiembro(int id) async {
+    try {
+      await BackendApiService.eliminarRegistro('miembros', id);
+    } catch (_) {}
     if (kIsWeb) {
       await _asegurarDatosWeb();
       _webMovimientos.removeWhere((m) => m['miembroId'] == id);
