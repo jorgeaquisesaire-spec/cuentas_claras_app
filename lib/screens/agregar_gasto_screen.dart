@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../models/gasto.dart';
 import '../models/pago.dart';
-import '../services/backend_api_service.dart';
 import '../services/database_helper.dart';
 
 class AgregarGastoScreen extends StatefulWidget {
@@ -26,6 +25,7 @@ class _AgregarGastoScreenState extends State<AgregarGastoScreen> {
   int _personas = 2;
   bool _dividirEnPartesIguales = true;
   String _metodoPago = 'Yape';
+  bool _guardando = false;
 
   @override
   void dispose() {
@@ -41,8 +41,9 @@ class _AgregarGastoScreenState extends State<AgregarGastoScreen> {
     return '$dia/$mes/${ahora.year}';
   }
 
-  Future<void> _guardarRegistro() async {
-    if (!_formKey.currentState!.validate()) return;
+   Future<void> _guardarRegistro() async {
+  if (_guardando || !_formKey.currentState!.validate()) return;
+  setState(() => _guardando = true);
 
     final descripcion = _descripcionController.text.trim();
     final montoTotal = double.parse(_montoController.text.replaceAll(',', '.'));
@@ -57,12 +58,6 @@ class _AgregarGastoScreenState extends State<AgregarGastoScreen> {
         metodoPago: _metodoPago,
       );
       await DatabaseHelper.instance.insertarMovimiento(nuevoPago);
-
-      try {
-        await BackendApiService.registrarMovimiento(nuevoPago.toMap());
-      } catch (e) {
-        debugPrint('Sin conexión al backend (Pago guardado localmente): $e');
-      }
     } else {
       final gastoTemporal = Gasto(
         miembroId: widget.miembroId,
@@ -85,12 +80,6 @@ class _AgregarGastoScreenState extends State<AgregarGastoScreen> {
         cantidadPersonas: _personas,
       );
       await DatabaseHelper.instance.insertarMovimiento(gastoGuardar);
-
-      try {
-        await BackendApiService.registrarMovimiento(gastoGuardar.toMap());
-      } catch (e) {
-        debugPrint('Sin conexión al backend (Gasto guardado localmente): $e');
-      }
     }
 
     if (!mounted) return;
@@ -273,7 +262,7 @@ class _AgregarGastoScreenState extends State<AgregarGastoScreen> {
                     borderRadius: BorderRadius.circular(30),
                   ),
                 ),
-                onPressed: _guardarRegistro,
+                onPressed: _guardando ? null : _guardarRegistro,
                 icon: const Icon(Icons.save_outlined, size: 18),
                 label: Text(
                   widget.esPago ? 'Confirmar Pago' : 'Guardar Gasto',
