@@ -6,19 +6,23 @@ class BackendApiService {
     'SUPABASE_URL',
     defaultValue: 'https://hlvdcqztitlogceyissk.supabase.co/rest/v1',
   );
-  static const String _apiKey = String.fromEnvironment('SUPABASE_KEY');
-    
+  static const String _apiKey = String.fromEnvironment(
+    'SUPABASE_KEY',
+    defaultValue: 'sb_publishable_VOz-mB4-7xu3WSwjK90ANA_j8QB740P',
+  );
+
   static Map<String, String> get _headers => {
         'apikey': _apiKey,
         'Content-Type': 'application/json',
         'Prefer': 'return=representation',
       };
 
-  static Future<void> crearMiembro(Map<String, dynamic> miembro) async {
+    static Future<void> crearMiembro(Map<String, dynamic> miembro) async {
+    final datos = Map<String, dynamic>.from(miembro)..remove('id');
     final response = await http.post(
       Uri.parse('$_baseUrl/miembros'),
       headers: _headers,
-      body: json.encode(miembro),
+      body: json.encode(datos),
     );
     if (response.statusCode != 201) {
       throw Exception('Error al guardar miembro: ${response.body}');
@@ -37,11 +41,12 @@ class BackendApiService {
     }
   }
 
-    static Future<void> registrarMovimiento(Map<String, dynamic> mov) async {
+      static Future<void> registrarMovimiento(Map<String, dynamic> mov) async {
+    final datos = Map<String, dynamic>.from(mov)..remove('id');
     final response = await http.post(
       Uri.parse('$_baseUrl/movimientos'),
       headers: _headers,
-      body: json.encode(mov),
+      body: json.encode(datos),
     );
     if (response.statusCode != 201) {
       throw Exception('Error al registrar movimiento: ${response.body}');
@@ -69,5 +74,16 @@ class BackendApiService {
     if (response.statusCode != 200 && response.statusCode != 204) {
       throw Exception('Error al eliminar en $tabla: ${response.body}');
     }
+  }
+
+    static Future<List<Map<String, dynamic>>> obtenerTabla(String tabla) async {
+    final response = await http.get(
+      Uri.parse('$_baseUrl/$tabla?select=*&order=created_at.asc'),
+      headers: _headers,
+    );
+    if (response.statusCode == 200) {
+      return List<Map<String, dynamic>>.from(json.decode(response.body));
+    }
+    throw Exception('Error al leer $tabla: ${response.body}');
   }
 }
