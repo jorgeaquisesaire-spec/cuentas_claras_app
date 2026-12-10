@@ -128,7 +128,35 @@ class DatabaseHelper {
   }
 
 
-  Future<List<Miembro>> obtenerMiembrosConBalance() async {
+    Future<List<Miembro>> obtenerMiembrosConBalance() async {
+    try {
+      final miembrosRemotos = await BackendApiService.obtenerTabla('miembros');
+      final movsRemotos = await BackendApiService.obtenerTabla('movimientos');
+
+      return miembrosRemotos.reversed.map((m) {
+        final movs = movsRemotos.where((mov) => mov['miembroId'] == m['id']);
+        double prestado = 0;
+        double pagado = 0;
+        for (var mov in movs) {
+          if (mov['tipo'] == 'PRESTAMO') {
+            prestado += (mov['monto'] as num).toDouble();
+          }
+          if (mov['tipo'] == 'PAGO') {
+            pagado += (mov['monto'] as num).toDouble();
+          }
+        }
+        return Miembro(
+          id: m['id'],
+          nombre: m['nombre'],
+          grupo: m['grupo'],
+          totalPrestado: prestado,
+          totalPagado: pagado,
+        );
+      }).toList();
+    } catch (e) {
+      print('Usando respaldo local por error de red: $e');
+    }
+
     if (kIsWeb) {
       await _asegurarDatosWeb();
       return _webMiembros.reversed.map((m) {
@@ -192,8 +220,17 @@ class DatabaseHelper {
     return id;
   }
 
-  Future<List<Map<String, dynamic>>> obtenerMovimientosPorMiembro(
+    Future<List<Map<String, dynamic>>> obtenerMovimientosPorMiembro(
       int miembroId, String tipoFiltro) async {
+    try {
+      final movsRemotos = await BackendApiService.obtenerTabla('movimientos');
+      return movsRemotos
+          .where((m) => m['miembroId'] == miembroId && m['tipo'] == tipoFiltro)
+          .toList()
+          .reversed
+          .toList();
+    } catch (_) {}
+
     if (kIsWeb) {
       await _asegurarDatosWeb();
       return _webMovimientos
